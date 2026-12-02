@@ -1,0 +1,257 @@
+name: 番茄小说去广告
+description: 移除章末贴片广告、开屏广告素材与埋点上报，底栏福利位靠配置域拦截；保留阅读/听书/评论/排行榜，需清缓存或重装生效。
+author: zqzess, 可莉🅥, changzhaoCZ
+homepage: https://github.com/zqzess/rule_for_quantumultX
+icon: https://raw.githubusercontent.com/luestr/IconResource/main/App_icon/120px/DragonRead.png
+# merged from（按内容形态分，非时间序）:
+#   zqzess/rule_for_quantumultX (FanQieNovel.sgmodule/.plugin/.qxrewrite/.snippet/.stoverride/.module, v3.1)
+#     —— 主干：18 条 URL 重写 + 域级拦截 + [MITM] 声明；六种客户端格式内容一致，取 sgmodule 为基准
+#   fkikelee/fkikelee (lpx/DragonRead_remove_ads.lpx, 作者 可莉🅥/luestr, 2026-10-02)
+#     —— 最新一支：番茄自有埋点域(log*/rtlog*/mon*-misc.fqnovel.com)、zlink.ugsdk.cn、
+#        mon.toutiaocloud.*、p3-developer.bytemaimg.com、ads3/ads5-normal.zijieapi.com 等
+#   changzhaoCZ/fqnovel-adrules (fq.txt「番茄酱」v3.0, 2025/10/13)
+#     —— 不是屏蔽表而是白名单：给出番茄"必须放行"的域（阅读/听书/短剧/评论/排行榜/金币页/抖音登录），
+#        本模块用它做误杀判据（见 conflicts resolved 与「默认不拦」清单）
+#   fmz200/wool_scripts (QuantumultX/rewrite/rewrite.snippet、Loon/plugin/blockAds.plugin 的「# > 番茄小说」段)
+#     —— 聚合镜像 + 一条关键实测：「bytegoofy.com / bytedance.com 误杀严重导致懂车帝无法正常使用」
+# absorption:
+#   上游全部是声明式（域名 reject + URL reject），无脚本、无 jq 可写：
+#   这些端点返回的不是固定 JSON，而是二进制广告素材/空 body/穿山甲 SDK 帧，
+#   没有稳定结构可钉，故本模块 0 scriptings、0 response_jq、0 map_locals —— 不是漏做，是无从下手。
+#   zqzess 的 6 个 IP-CIDR reject、USER-AGENT ttplayer*、DOMAIN-KEYWORD zijieapi 三项未收：
+#   前两者是 2023 期 IP 且会误伤共享 CDN；后者一个关键词会连评论/风控一起打死（见下）。
+# conflicts resolved:
+#   1) i.snssdk.com / is.snssdk.com：可莉最新模块仍拦，但 fmz200 已注释并注明误杀；
+#      按 fail-safe 收进「默认不拦」清单，需要时放开。
+#   2) security.snssdk.com（可莉拦）vs changzhaoCZ 白名单「抖音账号登录」——白名单证据更硬，不拦。
+#   3) lf-normal-gr-sourcecdn.bytegecko.com（可莉拦）vs 白名单「完整排行榜」——不拦，宁可留广告位。
+#   4) v\d+-novelapp.fqnovelvod.com/…/video/…（zqzess 拦）vs 白名单「听书/短剧」共用该域——不拦。
+#   5) bytegoofy.com / bytedance.com / *default.ixigua.com：一条实测误伤（懂车帝/西瓜视频）+ 跨 App 影响，
+#      收进「默认不拦」清单。
+#   6) ^https?://motor/operation/activity/... （zqzess 自己也标注「不知是哪个 app」）——motor 是懂车帝，
+#      不属于番茄，整条丢弃。
+# 见效办法（来自 changzhaoCZ 的 README，实测有效）:
+#   先关掉模块 → 打开番茄等首页完全加载 → 立刻开启模块 → 重启 App；之后广告不再拉取，启动也秒开。
+#   只开模块不重开 App 时，已经缓存的广告物会继续显示到下一轮刷新。
+# boundary — 本模块的规则是全局的:
+#   Egern 没有按 App 匹配的规则类型（rules 只有域名/IP/URL/UA/端口/协议等），
+#   所以这里的 domain reject 会同时作用于同机的其它字节系 App。
+#   判据：只拦「番茄专用域」或「纯广告/纯埋点域」；凡是字节共享基础设施一律进「默认不拦」清单。
+
+rules:
+  # ===== 番茄自有埋点：纯上报，拦了只会让广告画像失效 =====
+  # log3/log5-applog = 番茄普通日志上报；rtlog3/rtlog5 = 实时日志；mon3/mon11-misc = 监控上报
+  # 来源: 可莉🅥 lpx（2026-10-02）
+  - domain:
+      match: log3-applog.fqnovel.com
+      policy: REJECT
+  - domain:
+      match: log5-applog.fqnovel.com
+      policy: REJECT
+  - domain:
+      match: rtlog3-applog.fqnovel.com
+      policy: REJECT
+  - domain:
+      match: rtlog5-applog.fqnovel.com
+      policy: REJECT
+  - domain:
+      match: mon3-misc.fqnovel.com
+      policy: REJECT
+  - domain:
+      match: mon11-misc.fqnovel.com
+      policy: REJECT
+  - domain:
+      match: mon11-misc-lq.fqnovel.com
+      policy: REJECT
+  # ===== 头条系广告/统计域（跨 App 但有明确广告语义）=====
+  # dig.bdurl.net = 头条短链统计；mon.toutiaocloud.* = 头条统计数据上报；
+  # activity-ag.awemeughun.com = 活动投放；ug-sinfonlinea.bytedance.com = 增长侧投域名
+  # 来源: zqzess v3.1 + fmz200 聚合段（ug-sinfonlinea 仅 fmz200 有）
+  - domain:
+      match: dig.bdurl.net
+      policy: REJECT
+  - domain:
+      match: mon.toutiaocloud.net
+      policy: REJECT
+  - domain:
+      match: mon.toutiaocloud.com
+      policy: REJECT
+  - domain:
+      match: activity-ag.awemeughun.com
+      policy: REJECT
+  - domain:
+      match: ug-sinfonlinea.bytedance.com
+      policy: REJECT
+  # ===== 穿山甲 / 巨量广告素材与配置 =====
+  # p6-ad-sign / p9-ad-sign = 广告素材签名域；p3-developer.bytemaimg.com = 素材开发者域；
+  # sf3-ttcdn-tos.pstatp.com = 头条对象存储里的广告包；pglstatp-toutiao.com 整后缀 = 穿山甲素材 CDN
+  # 来源: zqzess v3.1 / 可莉🅥 lpx / fmz200
+  - domain:
+      match: p6-ad-sign.byteimg.com
+      policy: REJECT
+  - domain:
+      match: p9-ad-sign.byteimg.com
+      policy: REJECT
+  - domain:
+      match: p3-developer.bytemaimg.com
+      policy: REJECT
+  - domain:
+      match: sf3-ttcdn-tos.pstatp.com
+      policy: REJECT
+  - domain_suffix:
+      match: pglstatp-toutiao.com
+      policy: REJECT
+  # ===== 广告接口 / AB 实验下发 =====
+  # ads3-normal / ads5-normal = 头条广告接口；abtest3-misc = AB 实验（下发广告开关）；
+  # vas.snssdk.com = 视频广告服务；mcs.snssdk.com = 头条移动配置服务（下发推送/运营位）
+  # 来源: 可莉🅥 lpx / zqzess v3.1
+  - domain:
+      match: ads3-normal.zijieapi.com
+      policy: REJECT
+  - domain:
+      match: ads5-normal.zijieapi.com
+      policy: REJECT
+  - domain:
+      match: abtest3-misc.zijieapi.com
+      policy: REJECT
+  - domain:
+      match: vas.snssdk.com
+      policy: REJECT
+  - domain:
+      match: mcs.snssdk.com
+      policy: REJECT
+  # ===== 头条系网络配置 / 安全配置（zqzess 长期在用，多源一致）=====
+  # i-lq / is-lq / tnc3-alisc1 / tnc3-aliec2 / security-lq = 头条系通道配置与安全配置
+  # 注意：这一组是「多源一致」里最接近共享基础设施的一档，若出现登录异常优先放开这一组
+  - domain:
+      match: i-lq.snssdk.com
+      policy: REJECT
+  - domain:
+      match: is-lq.snssdk.com
+      policy: REJECT
+  - domain:
+      match: tnc3-alisc1.snssdk.com
+      policy: REJECT
+  - domain:
+      match: tnc3-aliec2.snssdk.com
+      policy: REJECT
+  - domain:
+      match: security-lq.snssdk.com
+      policy: REJECT
+  # ===== 第三方广告 / 登录拉活 =====
+  # api.iegadp.qq.com = 腾讯广告投放；apd-pcdnwxlogin.teg.tencent-cloud.net = 微信登录页广告；
+  # zlink.ugsdk.cn = UGS 拉活短链
+  - domain:
+      match: api.iegadp.qq.com
+      policy: REJECT
+  - domain:
+      match: apd-pcdnwxlogin.teg.tencent-cloud.net
+      policy: REJECT
+  - domain:
+      match: zlink.ugsdk.cn
+      policy: REJECT
+  # ===== 广告推送（环信）=====
+  # msync-im1-vip6-std.easemob.com = 环信推送通道里的运营消息
+  - domain:
+      match: msync-im1-vip6-std.easemob.com
+      policy: REJECT
+  # ===== 番茄视频广告 =====
+  # byteorge.com 整后缀 = 字节视频云（番茄视频广告片源）
+  # ixigua 这两个必须用 wildcard：v6-novelapp.ixigua.com 与 novelapp.ixigua.com 不是子域关系，
+  # domain_suffix 的子域边界（只认 .novelapp.ixigua.com）会漏掉 v6- 前缀那一批
+  - domain_suffix:
+      match: byteorge.com
+      policy: REJECT
+  - domain_wildcard:
+      match: '*novelapp.ixigua.com'
+      policy: REJECT
+
+  # ===== 默认不拦（注释保留，按需放开）=====
+  # 每一条都写着「为什么没拦」，放开前先读一遍理由。
+  # - domain: {match: i.snssdk.com, policy: REJECT}        # fmz200 实测误杀；抖音/头条核心接口
+  # - domain: {match: is.snssdk.com, policy: REJECT}       # 同上
+  # - domain: {match: security.snssdk.com, policy: REJECT} # changzhaoCZ 白名单：抖音账号登录要用
+  # - domain_suffix: {match: bytedance.com, policy: REJECT}   # fmz200：误杀严重，懂车帝打不开
+  # - domain_suffix: {match: bytegoofy.com, policy: REJECT}    # 同上
+  # - domain_wildcard: {match: "*default.ixigua.com", policy: REJECT}  # 西瓜视频主接口
+  # - domain: {match: effect.snssdk.com, policy: REJECT}   # AR 特效 SDK，不是广告
+  # - domain: {match: webcast-open.douyin.com, policy: REJECT}         # 抖音直播
+  # - domain: {match: p11-webcast-sign.douyinpic.com, policy: REJECT}  # 抖音直播图片
+  # - domain: {match: p3-webcast-sign.douyinpic.com, policy: REJECT}
+  # - domain: {match: gecko3.zijieapi.com, policy: REJECT}  # 资源包下载，抖音/头条共用
+  # - domain: {match: gecko5.zijieapi.com, policy: REJECT}
+  # - domain: {match: minigame3-normal.zijieapi.com, policy: REJECT}  # 小游戏
+  # - domain: {match: minigame5-normal.zijieapi.com, policy: REJECT}
+  # - domain: {match: mssdk.zijieapi.com, policy: REJECT}   # 风控 SDK，拦了会登录异常
+  # - domain: {match: timon.zijieapi.com, policy: REJECT}   # 字节风控（Timon）
+  # - domain: {match: ma.zijieapi.com, policy: REJECT}
+  # - domain: {match: vcs.zijieapi.com, policy: REJECT}
+  # - domain: {match: lf-normal-gr-sourcecdn.bytegecko.com, policy: REJECT}  # 白名单：完整排行榜
+  # - domain: {match: lf-webcast-gr-sourcecdn.bytegecko.com, policy: REJECT} # 直播封面，非番茄主体
+  # - domain_keyword: {match: zijieapi, policy: REJECT}     # 一个关键词打穿 tnc*/评论/风控
+
+url_rewrites:
+  # ===== 章末广告（穿山甲 SDK 请求，上游 6 种格式一致）=====
+  # 解锁: 去章末广告 —— 广告请求/统计/配置三件套直接 404
+  # 原脚本: https://github.com/zqzess/rule_for_quantumultX/blob/master/Surge/Module/FanQieNovel.sgmodule
+  # mitm: *.pangolin-sdk-toutiao.*
+  - match: '^https?:\/\/.+\.pangolin-sdk-toutiao\.com\/api\/ad\/union\/sdk\/(get_ads|stats|settings)\/'
+    location: http://reject/
+  # 穿山甲视频广告（toutiao.mp4 片源）
+  - match: '^https?:\/\/.+\.pglstatp-toutiao\.com\/.+\/toutiao\.mp4'
+    location: http://reject/
+  # 广告安装包 / 广告素材目录
+  - match: '^https?:\/\/.+\.(pglstatp-toutiao|pstatp)\.com\/(obj|img)\/(ad-app-package|ad)\/.+'
+    location: http://reject/
+  # 网页广告位截图（web.business.image 是广告素材的网页渲染图）
+  - match: '^https?:\/\/.+\.(pglstatp-toutiao|pstatp)\.com\/(obj|img)\/web\.business\.image\/.+'
+    location: http://reject/
+  # 广告模板渲染器
+  - match: '^https?:\/\/.+\.(pglstatp-toutiao|pstatp)\.com\/obj\/ad-pattern\/renderer'
+    location: http://reject/
+  # 广告资源包（gurd = 头条下发网关，v3/package 是广告 SDK 的包体）
+  - match: '^https?:\/\/gurd\.snssdk\.com\/src\/server\/v3\/package'
+    location: http://reject/
+  # 番茄开屏/信息流广告图（1yzifmftcy 是番茄在 byteimg 的专用桶）
+  - match: '^https?:\/\/.+\.byteimg\.com\/tos-cn-i-1yzifmftcy\/(.+)-jpeg\.jpeg'
+    location: http://reject/
+  # 马赛克位（mosaic-legacy）里带 from=ad 的图
+  - match: '^https?:\/\/.+\.pstatp\.com\/obj\/mosaic-legacy\/.+\?from=ad'
+    location: http://reject/
+  # track_log 埋点上报（字节通用埋点通道）
+  - match: '^https?:\/\/.+\.pstatp\.com\/bytecom\/resource\/track_log\/src\/.+'
+    location: http://reject/
+  # 广告安装包（byteimg 裸路径；上游写的是 ^http: 纯明文，这里放宽到 https?）
+  - match: '^https?:\/\/.+\.byteimg\.com\/ad-app-package'
+    location: http://reject/
+  # 广告网页位渲染图（byteimg 裸路径，同上）
+  - match: '^https?:\/\/.+\.byteimg\.com\/web\.business\.image'
+    location: http://reject/
+  # 广告安装包（不带 obj/img 前缀的形态）
+  - match: '^https?:\/\/.+\.(pglstatp-toutiao|pstatp)\.com\/(ad-app-package|ad)\/.+'
+    location: http://reject/
+  # 拼多多在头条系的广告投放（adim + toutiao 查询串）
+  - match: '^https?:\/\/adim\.pinduoduo\.com\/.+\/toutiao\?.+'
+    location: http://reject/
+  # 需要额外 MITM 的两条：它们落在 *.snssdk.com 上，而 snssdk 是所有字节 App 的共用域，
+  # 为它们加 *.snssdk.com 的全局解密不划算。默认注释掉；要用就连 mitm 一起加。
+  # - match: '^https?:\/\/.+\.snssdk\.com\/video\/play\/1\/toutiao\/.+\/mp4'
+  #   location: http://reject/
+  # - match: '^https?:\/\/.+\.snssdk\.com\/api\/ad\/.+'
+  #   location: http://reject/
+
+mitm:
+  # 只留上面 URL 重写真正会命中的域名（MITM 是全局成本，多写一个域就是多信一张证书）
+  hostnames:
+    - '*.pangolin-sdk-toutiao.com'
+    - '*.pangolin-sdk-toutiao.*'
+    - '*.pstatp.com'
+    - '*.pstatp.com.*'
+    - '*.pglstatp-toutiao.com'
+    - '*.pglstatp-toutiao.com.*'
+    - gurd.snssdk.com
+    - 'gurd.snssdk.com.*'
+    # byteimg 是字节图片 CDN，番茄封面图也在上面；只为两条广告图规则解密整域，
+    # 若觉得开销大，把 hostnames 这一行与上面两条 byteimg 规则一起删掉。
+    - '*.byteimg.com'
+    - adim.pinduoduo.com
