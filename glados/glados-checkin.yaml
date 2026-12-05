@@ -1,0 +1,22 @@
+name: GLaDOS 每日签到
+description: 用本人登录会话调官方 API 签到（不解验证码）；Cookie 过期需重新登录后更新。
+author: yaoyihang
+icon: calendar.badge.checkmark
+
+env_schema:
+  GLADOS_COOKIE:
+    name: Cookie
+    description: 浏览器 F12 → Network → /api/user/status → 复制完整 Cookie 请求头。留空则用「会话抓取」模块自动保存的值。
+  GLADOS_USER_AGENT:
+    name: User-Agent
+    description: 与取 Cookie 那次登录同一浏览器的 UA，必须成对，否则会被判 Automated check-in detected。
+  GLADOS_DOMAIN:
+    name: 域名
+    default_value: glados-facility.com
+
+scriptings:
+  - schedule:
+      name: GLaDOS 签到
+      cron: "5 8 * * *"
+      script_url: "https://raw.githubusercontent.com/littker/egern-modules/main/glados/glados-checkin.js"
+      timeout: 30

@@ -1,0 +1,15 @@
+name: GLaDOS 会话抓取（可选）
+description: 在 Safari 打开官网时自动保存 Cookie + UA，供签到脚本复用。需要开启 MITM 并安装证书。
+author: yaoyihang
+icon: key.fill
+
+mitm:
+  hostnames:
+    - glados-facility.com
+
+scriptings:
+  - http_response:
+      name: 抓取 GLaDOS 会话
+      match: "^https://glados-facility\\.com/api/user/"
+      script_url: "https://raw.githubusercontent.com/littker/egern-modules/main/glados/glados-capture.js"
+      body_required: false
