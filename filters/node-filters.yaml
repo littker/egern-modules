@@ -1,0 +1,274 @@
+# Egern 节点筛选：国家 × 倍率
+# 生成于 2026-12-09 19:26；21 个国家 × 6 档倍率，已用 Ruby(Onigmo) 对 16 个样本名做过断言
+#
+# 用法：
+#   1) 把 urls 换成你自己的订阅地址
+#   2) 策略组名不要重名（Egern 要求全局唯一）
+#   3) 对静态 policies 做筛选时必须 flatten: true；对 urls 订阅节点 filter 始终生效
+#
+# 命名约定：日常 = free / 0.5 / 2 ；AI = 3 / 3.5 / 3.8
+
+policy_groups:
+  # ===== 两个常用桶 =====
+  - select:
+      name: 日常
+      urls:
+        - https://example.com/sub
+      filter: '(?i)^(?=.*(?:free|免费|免費|0\.5|(?<![\d.])2(?:\.0)?(?!\.?\d))).*$'
+      icon: bolt.fill
+  - select:
+      name: AI
+      urls:
+        - https://example.com/sub
+      filter: '(?i)^(?=.*(?:3\.5|3\.8|(?<![\d.])3(?:\.0)?(?!\.?\d))).*$'
+      icon: sparkles
+
+  # ===== 六档倍率（全国家）=====
+  - select:
+      name: Free
+      urls:
+        - https://example.com/sub
+      filter: '(?i)^(?=.*(?:free|免费|免費)).*$'
+      icon: gift
+  - select:
+      name: 0.5x
+      urls:
+        - https://example.com/sub
+      filter: '(?i)^(?=.*(?:0\.5)).*$'
+      icon: hare
+  - select:
+      name: 2x
+      urls:
+        - https://example.com/sub
+      filter: '(?i)^(?=.*(?:(?<![\d.])2(?:\.0)?(?!\.?\d))).*$'
+      icon: 2.circle
+  - select:
+      name: 3x
+      urls:
+        - https://example.com/sub
+      filter: '(?i)^(?=.*(?:(?<![\d.])3(?:\.0)?(?!\.?\d))).*$'
+      icon: 3.circle
+  - select:
+      name: 3.5x
+      urls:
+        - https://example.com/sub
+      filter: '(?i)^(?=.*(?:3\.5)).*$'
+      icon: 3.5.circle
+  - select:
+      name: 3.8x
+      urls:
+        - https://example.com/sub
+      filter: '(?i)^(?=.*(?:3\.8)).*$'
+      icon: 3.8.circle
+
+  # ===== 每个国家 × 两个桶（21 国）=====
+  - select:
+      name: 美国-日常
+      urls:
+        - https://example.com/sub
+      filter: '(?i)^(?=.*(?:^|[^a-z])(?:us|usa|united ?states|美国|洛杉矶|硅谷|西雅图|纽约)(?:[^a-z]|$))(?=.*(?:free|免费|免費|0\.5|(?<![\d.])2(?:\.0)?(?!\.?\d))).*$'
+  - select:
+      name: 美国-AI
+      urls:
+        - https://example.com/sub
+      filter: '(?i)^(?=.*(?:^|[^a-z])(?:us|usa|united ?states|美国|洛杉矶|硅谷|西雅图|纽约)(?:[^a-z]|$))(?=.*(?:3\.5|3\.8|(?<![\d.])3(?:\.0)?(?!\.?\d))).*$'
+  - select:
+      name: 秘鲁-日常
+      urls:
+        - https://example.com/sub
+      filter: '(?i)^(?=.*(?:^|[^a-z])(?:pe|per|peru|秘鲁|利马)(?:[^a-z]|$))(?=.*(?:free|免费|免費|0\.5|(?<![\d.])2(?:\.0)?(?!\.?\d))).*$'
+  - select:
+      name: 秘鲁-AI
+      urls:
+        - https://example.com/sub
+      filter: '(?i)^(?=.*(?:^|[^a-z])(?:pe|per|peru|秘鲁|利马)(?:[^a-z]|$))(?=.*(?:3\.5|3\.8|(?<![\d.])3(?:\.0)?(?!\.?\d))).*$'
+  - select:
+      name: 冰岛-日常
+      urls:
+        - https://example.com/sub
+      filter: '(?i)^(?=.*(?:^|[^a-z])(?:is|isl|iceland|冰岛|雷克雅未克)(?:[^a-z]|$))(?=.*(?:free|免费|免費|0\.5|(?<![\d.])2(?:\.0)?(?!\.?\d))).*$'
+  - select:
+      name: 冰岛-AI
+      urls:
+        - https://example.com/sub
+      filter: '(?i)^(?=.*(?:^|[^a-z])(?:is|isl|iceland|冰岛|雷克雅未克)(?:[^a-z]|$))(?=.*(?:3\.5|3\.8|(?<![\d.])3(?:\.0)?(?!\.?\d))).*$'
+  - select:
+      name: 巴西-日常
+      urls:
+        - https://example.com/sub
+      filter: '(?i)^(?=.*(?:^|[^a-z])(?:br|bra|brazil|巴西|圣保罗)(?:[^a-z]|$))(?=.*(?:free|免费|免費|0\.5|(?<![\d.])2(?:\.0)?(?!\.?\d))).*$'
+  - select:
+      name: 巴西-AI
+      urls:
+        - https://example.com/sub
+      filter: '(?i)^(?=.*(?:^|[^a-z])(?:br|bra|brazil|巴西|圣保罗)(?:[^a-z]|$))(?=.*(?:3\.5|3\.8|(?<![\d.])3(?:\.0)?(?!\.?\d))).*$'
+  - select:
+      name: 英国-日常
+      urls:
+        - https://example.com/sub
+      filter: '(?i)^(?=.*(?:^|[^a-z])(?:uk|gbr|united ?kingdom|英国|英國|伦敦|london)(?:[^a-z]|$))(?=.*(?:free|免费|免費|0\.5|(?<![\d.])2(?:\.0)?(?!\.?\d))).*$'
+  - select:
+      name: 英国-AI
+      urls:
+        - https://example.com/sub
+      filter: '(?i)^(?=.*(?:^|[^a-z])(?:uk|gbr|united ?kingdom|英国|英國|伦敦|london)(?:[^a-z]|$))(?=.*(?:3\.5|3\.8|(?<![\d.])3(?:\.0)?(?!\.?\d))).*$'
+  - select:
+      name: 荷兰-日常
+      urls:
+        - https://example.com/sub
+      filter: '(?i)^(?=.*(?:^|[^a-z])(?:nl|nld|netherlands|holland|荷兰|阿姆斯特丹)(?:[^a-z]|$))(?=.*(?:free|免费|免費|0\.5|(?<![\d.])2(?:\.0)?(?!\.?\d))).*$'
+  - select:
+      name: 荷兰-AI
+      urls:
+        - https://example.com/sub
+      filter: '(?i)^(?=.*(?:^|[^a-z])(?:nl|nld|netherlands|holland|荷兰|阿姆斯特丹)(?:[^a-z]|$))(?=.*(?:3\.5|3\.8|(?<![\d.])3(?:\.0)?(?!\.?\d))).*$'
+  - select:
+      name: 德国-日常
+      urls:
+        - https://example.com/sub
+      filter: '(?i)^(?=.*(?:^|[^a-z])(?:de|deu|germany|德国|德國|法兰克福|frankfurt)(?:[^a-z]|$))(?=.*(?:free|免费|免費|0\.5|(?<![\d.])2(?:\.0)?(?!\.?\d))).*$'
+  - select:
+      name: 德国-AI
+      urls:
+        - https://example.com/sub
+      filter: '(?i)^(?=.*(?:^|[^a-z])(?:de|deu|germany|德国|德國|法兰克福|frankfurt)(?:[^a-z]|$))(?=.*(?:3\.5|3\.8|(?<![\d.])3(?:\.0)?(?!\.?\d))).*$'
+  - select:
+      name: 希腊-日常
+      urls:
+        - https://example.com/sub
+      filter: '(?i)^(?=.*(?:^|[^a-z])(?:gr|grc|greece|希腊|雅典)(?:[^a-z]|$))(?=.*(?:free|免费|免費|0\.5|(?<![\d.])2(?:\.0)?(?!\.?\d))).*$'
+  - select:
+      name: 希腊-AI
+      urls:
+        - https://example.com/sub
+      filter: '(?i)^(?=.*(?:^|[^a-z])(?:gr|grc|greece|希腊|雅典)(?:[^a-z]|$))(?=.*(?:3\.5|3\.8|(?<![\d.])3(?:\.0)?(?!\.?\d))).*$'
+  - select:
+      name: 摩尔多瓦-日常
+      urls:
+        - https://example.com/sub
+      filter: '(?i)^(?=.*(?:^|[^a-z])(?:md|mda|moldova|摩尔多瓦|基希讷乌)(?:[^a-z]|$))(?=.*(?:free|免费|免費|0\.5|(?<![\d.])2(?:\.0)?(?!\.?\d))).*$'
+  - select:
+      name: 摩尔多瓦-AI
+      urls:
+        - https://example.com/sub
+      filter: '(?i)^(?=.*(?:^|[^a-z])(?:md|mda|moldova|摩尔多瓦|基希讷乌)(?:[^a-z]|$))(?=.*(?:3\.5|3\.8|(?<![\d.])3(?:\.0)?(?!\.?\d))).*$'
+  - select:
+      name: 乌克兰-日常
+      urls:
+        - https://example.com/sub
+      filter: '(?i)^(?=.*(?:^|[^a-z])(?:ua|ukr|ukraine|乌克兰|基辅)(?:[^a-z]|$))(?=.*(?:free|免费|免費|0\.5|(?<![\d.])2(?:\.0)?(?!\.?\d))).*$'
+  - select:
+      name: 乌克兰-AI
+      urls:
+        - https://example.com/sub
+      filter: '(?i)^(?=.*(?:^|[^a-z])(?:ua|ukr|ukraine|乌克兰|基辅)(?:[^a-z]|$))(?=.*(?:3\.5|3\.8|(?<![\d.])3(?:\.0)?(?!\.?\d))).*$'
+  - select:
+      name: 土耳其-日常
+      urls:
+        - https://example.com/sub
+      filter: '(?i)^(?=.*(?:^|[^a-z])(?:tr|tur|turkey|türkiye|土耳其|伊斯坦布尔)(?:[^a-z]|$))(?=.*(?:free|免费|免費|0\.5|(?<![\d.])2(?:\.0)?(?!\.?\d))).*$'
+  - select:
+      name: 土耳其-AI
+      urls:
+        - https://example.com/sub
+      filter: '(?i)^(?=.*(?:^|[^a-z])(?:tr|tur|turkey|türkiye|土耳其|伊斯坦布尔)(?:[^a-z]|$))(?=.*(?:3\.5|3\.8|(?<![\d.])3(?:\.0)?(?!\.?\d))).*$'
+  - select:
+      name: 印度-日常
+      urls:
+        - https://example.com/sub
+      filter: '(?i)^(?=.*(?:^|[^a-z])(?:in|ind|india|印度|孟买)(?:[^a-z]|$))(?=.*(?:free|免费|免費|0\.5|(?<![\d.])2(?:\.0)?(?!\.?\d))).*$'
+  - select:
+      name: 印度-AI
+      urls:
+        - https://example.com/sub
+      filter: '(?i)^(?=.*(?:^|[^a-z])(?:in|ind|india|印度|孟买)(?:[^a-z]|$))(?=.*(?:3\.5|3\.8|(?<![\d.])3(?:\.0)?(?!\.?\d))).*$'
+  - select:
+      name: 中国-日常
+      urls:
+        - https://example.com/sub
+      filter: '(?i)^(?=.*(?:^|[^a-z])(?:cn|chn|china|中国|上海|北京|深圳)(?:[^a-z]|$))(?=.*(?:free|免费|免費|0\.5|(?<![\d.])2(?:\.0)?(?!\.?\d))).*$'
+  - select:
+      name: 中国-AI
+      urls:
+        - https://example.com/sub
+      filter: '(?i)^(?=.*(?:^|[^a-z])(?:cn|chn|china|中国|上海|北京|深圳)(?:[^a-z]|$))(?=.*(?:3\.5|3\.8|(?<![\d.])3(?:\.0)?(?!\.?\d))).*$'
+  - select:
+      name: 越南-日常
+      urls:
+        - https://example.com/sub
+      filter: '(?i)^(?=.*(?:^|[^a-z])(?:vn|vnm|vietnam|越南|胡志明|河内)(?:[^a-z]|$))(?=.*(?:free|免费|免費|0\.5|(?<![\d.])2(?:\.0)?(?!\.?\d))).*$'
+  - select:
+      name: 越南-AI
+      urls:
+        - https://example.com/sub
+      filter: '(?i)^(?=.*(?:^|[^a-z])(?:vn|vnm|vietnam|越南|胡志明|河内)(?:[^a-z]|$))(?=.*(?:3\.5|3\.8|(?<![\d.])3(?:\.0)?(?!\.?\d))).*$'
+  - select:
+      name: 香港-日常
+      urls:
+        - https://example.com/sub
+      filter: '(?i)^(?=.*(?:^|[^a-z])(?:hk|hkg|hong ?kong|香港|港)(?:[^a-z]|$))(?=.*(?:free|免费|免費|0\.5|(?<![\d.])2(?:\.0)?(?!\.?\d))).*$'
+  - select:
+      name: 香港-AI
+      urls:
+        - https://example.com/sub
+      filter: '(?i)^(?=.*(?:^|[^a-z])(?:hk|hkg|hong ?kong|香港|港)(?:[^a-z]|$))(?=.*(?:3\.5|3\.8|(?<![\d.])3(?:\.0)?(?!\.?\d))).*$'
+  - select:
+      name: 韩国-日常
+      urls:
+        - https://example.com/sub
+      filter: '(?i)^(?=.*(?:^|[^a-z])(?:kr|kor|korea|韩国|首尔|seoul)(?:[^a-z]|$))(?=.*(?:free|免费|免費|0\.5|(?<![\d.])2(?:\.0)?(?!\.?\d))).*$'
+  - select:
+      name: 韩国-AI
+      urls:
+        - https://example.com/sub
+      filter: '(?i)^(?=.*(?:^|[^a-z])(?:kr|kor|korea|韩国|首尔|seoul)(?:[^a-z]|$))(?=.*(?:3\.5|3\.8|(?<![\d.])3(?:\.0)?(?!\.?\d))).*$'
+  - select:
+      name: 新加坡-日常
+      urls:
+        - https://example.com/sub
+      filter: '(?i)^(?=.*(?:^|[^a-z])(?:sg|sgp|singapore|新加坡|狮城)(?:[^a-z]|$))(?=.*(?:free|免费|免費|0\.5|(?<![\d.])2(?:\.0)?(?!\.?\d))).*$'
+  - select:
+      name: 新加坡-AI
+      urls:
+        - https://example.com/sub
+      filter: '(?i)^(?=.*(?:^|[^a-z])(?:sg|sgp|singapore|新加坡|狮城)(?:[^a-z]|$))(?=.*(?:3\.5|3\.8|(?<![\d.])3(?:\.0)?(?!\.?\d))).*$'
+  - select:
+      name: 文莱-日常
+      urls:
+        - https://example.com/sub
+      filter: '(?i)^(?=.*(?:^|[^a-z])(?:bn|brn|brunei|文莱|汶莱)(?:[^a-z]|$))(?=.*(?:free|免费|免費|0\.5|(?<![\d.])2(?:\.0)?(?!\.?\d))).*$'
+  - select:
+      name: 文莱-AI
+      urls:
+        - https://example.com/sub
+      filter: '(?i)^(?=.*(?:^|[^a-z])(?:bn|brn|brunei|文莱|汶莱)(?:[^a-z]|$))(?=.*(?:3\.5|3\.8|(?<![\d.])3(?:\.0)?(?!\.?\d))).*$'
+  - select:
+      name: 日本-日常
+      urls:
+        - https://example.com/sub
+      filter: '(?i)^(?=.*(?:^|[^a-z])(?:jp|jpn|japan|日本|东京|大阪|tokyo|osaka)(?:[^a-z]|$))(?=.*(?:free|免费|免費|0\.5|(?<![\d.])2(?:\.0)?(?!\.?\d))).*$'
+  - select:
+      name: 日本-AI
+      urls:
+        - https://example.com/sub
+      filter: '(?i)^(?=.*(?:^|[^a-z])(?:jp|jpn|japan|日本|东京|大阪|tokyo|osaka)(?:[^a-z]|$))(?=.*(?:3\.5|3\.8|(?<![\d.])3(?:\.0)?(?!\.?\d))).*$'
+  - select:
+      name: 澳大利亚-日常
+      urls:
+        - https://example.com/sub
+      filter: '(?i)^(?=.*(?:^|[^a-z])(?:au|aus|australia|澳大利亚|澳洲|悉尼|墨尔本)(?:[^a-z]|$))(?=.*(?:free|免费|免費|0\.5|(?<![\d.])2(?:\.0)?(?!\.?\d))).*$'
+  - select:
+      name: 澳大利亚-AI
+      urls:
+        - https://example.com/sub
+      filter: '(?i)^(?=.*(?:^|[^a-z])(?:au|aus|australia|澳大利亚|澳洲|悉尼|墨尔本)(?:[^a-z]|$))(?=.*(?:3\.5|3\.8|(?<![\d.])3(?:\.0)?(?!\.?\d))).*$'
+  - select:
+      name: 斐济-日常
+      urls:
+        - https://example.com/sub
+      filter: '(?i)^(?=.*(?:^|[^a-z])(?:fj|fji|fiji|斐济|苏瓦)(?:[^a-z]|$))(?=.*(?:free|免费|免費|0\.5|(?<![\d.])2(?:\.0)?(?!\.?\d))).*$'
+  - select:
+      name: 斐济-AI
+      urls:
+        - https://example.com/sub
+      filter: '(?i)^(?=.*(?:^|[^a-z])(?:fj|fji|fiji|斐济|苏瓦)(?:[^a-z]|$))(?=.*(?:3\.5|3\.8|(?<![\d.])3(?:\.0)?(?!\.?\d))).*$'

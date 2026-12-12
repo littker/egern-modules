@@ -1,0 +1,142 @@
+name: 淘宝自制净化
+description: 基于实测抓包自制——拦截阿里妈妈广告、PopLayer 弹窗、小组件引导、直播流/弹幕/推荐卡片及埋点上报，需清缓存或重装生效。
+author: 自制（原作者未署名）
+icon: https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/f7/13/a5/f713a5cd-9316-f7f3-9802-fbad55762c04/AppIcon-0-0-1x_U007emarketing-0-10-0-85-220.png/104x104bb.jpg
+# 由 Loon 插件移植（原插件无 author/homepage/icon 声明，故 author 如实标注未署名，icon 取 App Store 104×104）
+#
+# 转换对照:
+#   [Rule]    DOMAIN / DOMAIN-SUFFIX  → rules: domain / domain_suffix（TLS 前生效，不需要 mitm）
+#   [Rewrite] 3 条 reject-200        → url_rewrites + location: http://reject-200/
+#   [MITM]    3 个 hostname          → mitm.hostnames（只留本模块 rewrite 真正会命中的域）
+#   #!tag 去广告 → 已折进 description；#!type normal 无对应字段，丢弃
+#
+# ⚠️ 未改动任何规则语义，以下风险点原样保留，由使用者自行决定是否注释掉:
+#   · impaas.alicdn.com —— 阿里 IM 通道，拦掉可能影响消息/客服会话
+#   · ald-lamp.alicdn.com —— Lamp 小程序框架，拦掉可能影响 App 内小程序
+#   · sjarvis.taobao.com —— 客户端监控/采集，拦掉可能让部分页面拿不到算法数据
+#   · moq-proxy-live.qianwen.com —— 直播 MOQ 代理；qianwen 域名被复用于直播链路
+#   · app-monitor.ele.me —— 饿了么埋点，淘宝内嵌饿了么入口相关
+
+rules:
+  # === 1. 阿里妈妈广告与广告视频流 ===
+  - domain_suffix:
+      match: tanx.com
+      policy: REJECT
+  - domain:
+      match: alimama.cloudvideocdn.taobao.com
+      policy: REJECT
+  - domain:
+      match: mamasearchad.cloudvideocdn.taobao.com
+      policy: REJECT
+
+  # === 2. 弹窗配置与桌面小组件引导 ===
+  - domain:
+      match: poplayer.template.alibaba.com
+      policy: REJECT
+  - domain:
+      match: ugcdn.taobao.com
+      policy: REJECT
+  - domain:
+      match: evo.m.taobao.com
+      policy: REJECT
+  - domain:
+      match: yixiu-abtest.alicdn.com
+      policy: REJECT
+
+  # === 3. 淘宝直播卡片、视频流（FLV/HLS/ARTP/RTC）、弹幕与算法包 ===
+  - domain:
+      match: ald-lamp.alicdn.com
+      policy: REJECT
+  - domain:
+      match: liveca.alicdn.com
+      policy: REJECT
+  - domain:
+      match: livecb.alicdn.com
+      policy: REJECT
+  - domain:
+      match: livenging.alicdn.com
+      policy: REJECT
+  - domain:
+      match: liveng-artp.alicdn.com
+      policy: REJECT
+  - domain:
+      match: livecb-artp.alicdn.com
+      policy: REJECT
+  - domain:
+      match: liveca-rtclive.taobao.com
+      policy: REJECT
+  - domain:
+      match: livecb-rtclive.taobao.com
+      policy: REJECT
+  - domain:
+      match: liveng-rtclive.taobao.com
+      policy: REJECT
+  - domain:
+      match: livecb-bfrtc.alibabausercontent.com
+      policy: REJECT
+  - domain:
+      match: video-zb.cloudvideocdn.taobao.com
+      policy: REJECT
+  - domain:
+      match: impaas.alicdn.com
+      policy: REJECT
+  - domain:
+      match: live-spare.alicdn.com
+      policy: REJECT
+  - domain:
+      match: sjarvis.taobao.com
+      policy: REJECT
+  - domain:
+      match: moq-proxy-live.qianwen.com
+      policy: REJECT
+
+  # === 4. 埋点、监控与日志上报 ===
+  - domain_suffix:
+      match: mmstat.com
+      policy: REJECT
+  - domain:
+      match: h-adashx.ut.taobao.com
+      policy: REJECT
+  - domain:
+      match: adashx.m.taobao.com
+      policy: REJECT
+  - domain:
+      match: alimelog.taobao.com
+      policy: REJECT
+  - domain:
+      match: loggw-ex.alipay.com
+      policy: REJECT
+  - domain:
+      match: mtl.alibaba-inc.com
+      policy: REJECT
+  - domain:
+      match: acjs.aliyun.com
+      policy: REJECT
+  - domain:
+      match: ark-cls.cn-hangzhou.log.aliyuncs.com
+      policy: REJECT
+  - domain:
+      match: app-monitor.ele.me
+      policy: REJECT
+
+  # 可选：如果也不看「逛逛」短视频，去掉下面两行前面的 #
+  # - domain:
+  #     match: guangguang.cloudvideocdn.taobao.com
+  #     policy: REJECT
+
+url_rewrites:
+  # 精准拦截直播榜单页与直播会场预加载（不影响其他正常 H5 商品页）
+  - match: '^https:\/\/web\.m\.taobao\.com\/app\/mtb\/live-commodity-rank-new\/'
+    location: http://reject-200/
+  - match: '^https:\/\/pages-fast\.m\.taobao\.com\/wow\/a\/act\/tmall\/dailygroup\/.*tl-isLiveHomeTab=true'
+    location: http://reject-200/
+  # 精准拦截支付宝 SDK 日志配置（不误杀 gw.alipayobjects.com 其他正常静态资源）
+  - match: '^https:\/\/gw\.alipayobjects\.com\/config\/loggw\/logConfig\.do'
+    location: http://reject-200/
+
+mitm:
+  # 只有上面 3 条 url_rewrites 需要解密；domain 级 REJECT 在 TLS 前生效，不进 mitm
+  hostnames:
+    - web.m.taobao.com
+    - pages-fast.m.taobao.com
+    - gw.alipayobjects.com

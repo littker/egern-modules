@@ -1,0 +1,111 @@
+name: 财新文章解锁
+description: 解锁财新文章正文与收听、去掉首页广告位。正文与音频依赖原作者接口服务，服务下线则这两项失效。
+author: caixin-surge
+homepage: https://caixin-surge.pages.dev/surge/caixin-unlock.sgmodule
+icon: newspaper
+# 由 Surge 模块移植：
+#   https://caixin-surge.pages.dev/surge/caixin-unlock.sgmodule（2026-12-04 抓取）
+# 移植方式：
+#   [Script] 5 条 → scriptings（article/audio 为外壳适配，逻辑零改动；vip/deepview 原为可读的小逻辑，
+#                        改写为原生 export default async (ctx)）
+#   [Rule] 2 条   → rules domain REJECT
+#   [Map Local] 6 条 → map_locals（data-type=text data="{}" status-code=200 header=Content-Type:application/json）
+#   [MITM] 7 个域 → mitm.hostnames
+# 注意：article / audio 两个脚本运行时仍会请求 caixin-surge.pages.dev 的 /api 与 /audio，
+#       那不是本模块能搬走的部分；原站下线时，正文与收听会失效，规则与去广告不受影响。
+
+rules:
+  - domain:
+      match: gg.caixin.com
+      policy: REJECT
+  - domain:
+      match: dolphin.caixin.com
+      policy: REJECT
+
+map_locals:
+  # 首页股票行情位
+  - match: '^https://cxdata.caixin.com/api/dataplus/stkData/list'
+    status_code: 200
+    headers:
+      Content-Type: application/json
+    body: '{}'
+  # 首页推送位
+  - match: '^https://entities.caixin.com/api/public/push/appIndex?(?:[^#?&]+&)*target=index'
+    status_code: 200
+    headers:
+      Content-Type: application/json
+    body: '{}'
+  # 搜索热词
+  - match: '^https://gateway.caixin.com/api/app-api/search/getkeyword'
+    status_code: 200
+    headers:
+      Content-Type: application/json
+    body: '{}'
+  # 小程序入口配置
+  - match: '^https://gateway.caixin.com/api/app-api/caixinminiapp/appinfo'
+    status_code: 200
+    headers:
+      Content-Type: application/json
+    body: '{}'
+  # 热门推荐
+  - match: '^https://gateway.caixin.com/api/app-api/articlesHotRecommend/getHotRecommendArticles'
+    status_code: 200
+    headers:
+      Content-Type: application/json
+    body: '{}'
+  # 网页版 AI 问答入口
+  - match: '^https://www.caixin.com/ai/question.+'
+    status_code: 200
+    headers:
+      Content-Type: application/json
+    body: '{}'
+
+scriptings:
+  # 文章正文：mappsv5 与 mini 两个入口共用同一个脚本
+  - http_response:
+      name: 财新文章正文
+      match: '^https://mappsv5.caixin.com/articlev5/d+/d+.html'
+      script_url: https://raw.githubusercontent.com/littker/egern-modules/main/caixin/caixin-article.js
+      body_required: true
+      max_size: 524288
+      timeout: 30
+  - http_response:
+      name: 财新mini文章正文
+      match: '^https://mini.caixin.com/(m/)?d{4}-d{2}-d{2}/d+.html'
+      script_url: https://raw.githubusercontent.com/littker/egern-modules/main/caixin/caixin-article.js
+      body_required: true
+      max_size: 524288
+      timeout: 30
+  # 文章权限
+  - http_response:
+      name: 财新文章权限
+      match: '^https://gateway.caixin.com/api/app-api/auth/newValidate$'
+      script_url: https://raw.githubusercontent.com/littker/egern-modules/main/caixin/caixin-vip.js
+      body_required: true
+      max_size: 131072
+  # 音频
+  - http_response:
+      name: 财新音频解锁
+      match: '^https://gateway.caixin.com/api/app-api/auth/validateAudioAuth$'
+      script_url: https://raw.githubusercontent.com/littker/egern-modules/main/caixin/caixin-audio.js
+      body_required: true
+      max_size: 131072
+      timeout: 25
+  # deepview 付费墙
+  - http_response:
+      name: 财新deepview配置
+      match: '^https://deepview-dynamic.caixin.com/api/topic/config/(event|topic)/'
+      script_url: https://raw.githubusercontent.com/littker/egern-modules/main/caixin/caixin-deepview.js
+      body_required: true
+      max_size: 131072
+      timeout: 10
+
+mitm:
+  hostnames:
+    - mappsv5.caixin.com
+    - gateway.caixin.com
+    - mini.caixin.com
+    - cxdata.caixin.com
+    - entities.caixin.com
+    - www.caixin.com
+    - deepview-dynamic.caixin.com
