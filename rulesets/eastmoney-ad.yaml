@@ -1,17 +1,46 @@
-# 东方财富 广告位 —— Egern 规则集
-# 用法：主配置 rules 里引用本文件，policy 写 REJECT 即可统一拦截。
-#   - rule_set:
-#       match: <本文件路径或 URL>
-#       policy: REJECT
+# 东方财富 去广告/去埋点 —— Egern 规则集
 #
-# 三个域名原为 Loon/Surge 的 DOMAIN 规则：
-#   DOMAIN,pointcpf.eastmoney.com,REJECT
-#   DOMAIN,empointcpf.eastmoney.com,REJECT
-#   DOMAIN,emdcadvertise.eastmoney.com,REJECT
-# DOMAIN 是精确匹配，因此这里用 domain_set（精确集合），不要用 domain_suffix_set
-# —— 后者会把 *.eastmoney.com 全部带走。
+# 收录原则：只收「广告下发」与「埋点上报」两类，不收 eastmoney.com 主域
+# （那是行情/交易/基金/股吧的命脉，拦了直接不能用）。
+#
+# ── 来源与取舍 ─────────────────────────────────────────────────────────
+# blackmatrix7/ios_rule_script  rewrite/Surge/Advertising/Advertising.sgmodule
+#   · ^https?:\/\/emdcadvertise\.eastmoney\.com\/infoService - reject        → 本文件 domain_set
+#   · MITM 里另列了 emdcadvise.eastmoney.com（少个 r，拼写变体）与 j5.dfcfw.com、appactive.1234567.com.cn
+#     但全文件没有任何 rewrite 命中这三个域 → 死条目，不收
+# fmz200/wool_scripts  QuantumultX/rewrite/rewrite.snippet · Loon/plugin/blockAds.plugin
+#   · host-suffix, bduserlog.eastmoney.com, reject                            → 本文件 domain_suffix_set
+#   · host-suffix, js4.eastmoney.com, reject                                  → 同上（有风险，见下）
+#   · host-suffix, same.eastmoney.com, reject                                 → 同上
+#   · ^https?:\/\/emdcadvertise\.eastmoney\.com\/infoService\/v\d url reject → 与 bm7 同源，合并为域级
+# bai1zi/shadowrocket-surge-loon-qx  ADs.sgmodule
+#   · ^https?:\/\/emdcadvertise\.eastmoney\.com\/infoService\/v2 → reject-dict(JSON)
+#     同样命中 infoService，合并为域级
+# 你自己的抓包（本文件的核心增量）
+#   · pointcpf.eastmoney.com
+#   · empointcpf.eastmoney.com
+#   这两个在 bm7 / fmz200 / bai1zi / elianokk / Keviin560 全部公开源里都搜不到，
+#   属于新版端点，只有你的样本能证明它们存在 → 保留，但标注「未经第三方交叉验证」。
+#
+# ── 为什么是域级而不是 URL 级 ──────────────────────────────────────────
+# 三个公开源都写成 ^https://emdcadvertise.../infoService/v\d 的 URL 级 reject，
+# 那需要 MITM 解密才能看见路径。而 emdcadvertise 这个主机只做广告下发，
+# 直接按域 REJECT 在 TLS 握手前生效：效果相同、不需要证书、不解密流量。
+# 所以本规则集**不需要 mitm.hostnames**，装完即用。
+#
+# ── 风险点 ────────────────────────────────────────────────────────────
+# js4.eastmoney.com —— 名字像静态 JS CDN。fmz200 把它归到去广告，但拦掉有可能
+#   影响某些页面的脚本加载。若出现白屏/H5 异常，先把这一条注释掉再试。
+# bduserlog / same —— 埋点与个性化推荐上报，拦掉一般只影响推荐精准度。
 
+# 精确匹配：广告下发端点
 domain_set:
-  - pointcpf.eastmoney.com
-  - empointcpf.eastmoney.com
   - emdcadvertise.eastmoney.com
+  - empointcpf.eastmoney.com   # 你的抓包，公开源无
+  - pointcpf.eastmoney.com     # 你的抓包，公开源无
+
+# 后缀匹配：埋点/推荐上报（沿用上游 DOMAIN-SUFFIX 语义）
+domain_suffix_set:
+  - bduserlog.eastmoney.com
+  - js4.eastmoney.com
+  - same.eastmoney.com
