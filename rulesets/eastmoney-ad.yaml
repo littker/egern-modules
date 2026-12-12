@@ -1,0 +1,17 @@
+# 东方财富 广告位 —— Egern 规则集
+# 用法：主配置 rules 里引用本文件，policy 写 REJECT 即可统一拦截。
+#   - rule_set:
+#       match: <本文件路径或 URL>
+#       policy: REJECT
+#
+# 三个域名原为 Loon/Surge 的 DOMAIN 规则：
+#   DOMAIN,pointcpf.eastmoney.com,REJECT
+#   DOMAIN,empointcpf.eastmoney.com,REJECT
+#   DOMAIN,emdcadvertise.eastmoney.com,REJECT
+# DOMAIN 是精确匹配，因此这里用 domain_set（精确集合），不要用 domain_suffix_set
+# —— 后者会把 *.eastmoney.com 全部带走。
+
+domain_set:
+  - pointcpf.eastmoney.com
+  - empointcpf.eastmoney.com
+  - emdcadvertise.eastmoney.com

@@ -1,0 +1,28 @@
+# 三种写法对照 —— 选一种贴进 Profile.yaml 的 rules: 里
+# 目标：pointcpf / empointcpf / emdcadvertise .eastmoney.com 三个域统一 REJECT
+
+# ---------- 写法 A：规则集（你问的那种，可增长）---------- 
+# 规则内容在 rulesets/eastmoney-ad.yaml，主配置只留一行引用。
+rules:
+  - rule_set:
+      match: "https://raw.githubusercontent.com/littker/egern-modules/main/rulesets/eastmoney-ad.yaml"
+      policy: REJECT
+      update_interval: 86400
+
+# ---------- 写法 B：or 内联（不额外建文件，推荐 3~6 个域）----------
+# rules:
+#   - or:
+#       match:
+#         - domain:
+#             match: pointcpf.eastmoney.com
+#         - domain:
+#             match: empointcpf.eastmoney.com
+#         - domain:
+#             match: emdcadvertise.eastmoney.com
+#       policy: REJECT
+
+# ---------- 写法 C：三条独立 domain（最直白，不改结构）----------
+# rules:
+#   - domain: {match: pointcpf.eastmoney.com, policy: REJECT}
+#   - domain: {match: empointcpf.eastmoney.com, policy: REJECT}
+#   - domain: {match: emdcadvertise.eastmoney.com, policy: REJECT}
