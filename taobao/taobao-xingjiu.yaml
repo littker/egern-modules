@@ -1,0 +1,584 @@
+name: 淘宝去广告
+description: 移除开屏与弹窗广告、首页金刚区/信息流/营销卡片、底栏视频角标、消息页 AI 购物助手、购物车瀑布流、搜索发现与热搜、商详促销浮条、下单页轮播与顺手买、闪购页、菜鸟驿站引流、订单与收藏页推荐流。需清缓存或重装生效。
+author: 杏九
+homepage: https://github.com/xingjiu29/Taobao
+icon: https://raw.githubusercontent.com/xingjiu29/Taobao/refs/heads/main/IMG_1502.png
+# 由 Loon 插件移植：
+#   https://raw.githubusercontent.com/littker/loon-tb-clean/main/Taobao-AD.lpx
+#   脚本源 https://github.com/xingjiu29/Taobao（Taobao.js / TaobaoBadge.js / TaobaoGlobal.js）
+#
+# 逐节映射：
+#   [Argument] 19 个开关  → env_schema（Egern 会生成开关 UI）+ scriptings.env 默认值
+#   [Rule]     28 条       → rules（domain / domain_suffix / and+not+asn+dest_port+protocol）
+#   [Rewrite]  20 条       → url_rewrites（reject / reject-dict）+ header_rewrites（replace / delete ×12）
+#   [Script]    8 条       → scriptings（1 http_request + 7 http_response），脚本走原生外壳
+#   [Mitm]      6 个域     → mitm.hostnames
+#
+# 脚本处理：三个 js 都是可读源码（非混淆），但 Taobao.js 有 1369 行，手写重写风险大于收益。
+# 所以用「外壳 + 原逻辑零改动」：把 ctx 翻译成 $request/$response/$done/$argument，
+# 原始代码用 new Function 作为函数体执行，不做任何字符串改写，不读写 globalThis。
+# 实测：badge 清空角标字段 ✅ / global 修剪结构 ✅ / main 请求阶段合成空响应 ✅ / 无全局泄漏 ✅
+#
+# ⚠️ 三条高影响规则，出问题优先看这里：
+#   · AND((IP-ASN,37963),(PROTOCOL,UDP),(DEST-PORT,443)) → 掐掉整个阿里 ASN 的 UDP/443
+#     （等于对阿里系全线禁 QUIC；若钉钉/支付宝/高德出现异常，先注释这条）
+#   · AND((IP-ASN,37963),(DEST-PORT,443),(NOT,((PROTOCOL,HTTPS)))) → 掐阿里 ASN 的 443 非 HTTPS
+#   · asn / dest_port 类规则依赖 ASN 数据库，首次命中会触发查询，前几条规则会有轻微延迟
+#
+# 说明：本模块与 taobao-clean.yaml（Loon「淘宝自制净化插件」版）来源不同、覆盖不同，
+#       两者可共存；重复的部分主要是 tanx.com / adashx / mtl 这几个埋点域，先去重再装。
+
+env_schema:
+  hide_home_icon_bar:
+    name: 首页隐藏金刚区图标栏
+    description: 开启后移除首页「新人特惠 / 淘宝秒杀 / 领淘金币 / 阿里拍卖」图标栏
+    options:
+      - "true"
+      - "false"
+  tab_hide_shangou:
+    name: 隐藏顶栏「闪购」
+    description: 开启后移除首页顶栏「闪购」频道
+    options:
+      - "true"
+      - "false"
+  tab_hide_guobu:
+    name: 隐藏顶栏「国补」
+    description: 开启后移除首页顶栏「国补」频道
+    options:
+      - "true"
+      - "false"
+  tab_hide_double12:
+    name: 隐藏顶栏「双12」
+    description: 开启后移除首页顶栏「双12 / 大促」频道
+    options:
+      - "true"
+      - "false"
+  tab_hide_fliggy:
+    name: 隐藏顶栏「飞猪」
+    description: 开启后移除首页顶栏「飞猪」频道
+    options:
+      - "true"
+      - "false"
+  tab_hide_chuanda:
+    name: 隐藏顶栏「穿搭」
+    description: 开启后移除首页顶栏「穿搭」频道
+    options:
+      - "true"
+      - "false"
+  tab_hide_jujia:
+    name: 隐藏顶栏「居家」
+    description: 开启后移除首页顶栏「居家」频道
+    options:
+      - "true"
+      - "false"
+  tab_hide_meishi:
+    name: 隐藏顶栏「美食」
+    description: 开启后移除首页顶栏「美食」频道
+    options:
+      - "true"
+      - "false"
+  tab_hide_shuma:
+    name: 隐藏顶栏「数码」
+    description: 开启后移除首页顶栏「数码」频道
+    options:
+      - "true"
+      - "false"
+  tab_hide_xinpin:
+    name: 隐藏顶栏「新品」
+    description: 开启后移除首页顶栏「新品」频道
+    options:
+      - "true"
+      - "false"
+  tab_hide_yundong:
+    name: 隐藏顶栏「运动」
+    description: 开启后移除首页顶栏「运动」频道
+    options:
+      - "true"
+      - "false"
+  tab_hide_meizhuang:
+    name: 隐藏顶栏「美妆」
+    description: 开启后移除首页顶栏「美妆」频道
+    options:
+      - "true"
+      - "false"
+  tab_hide_huwai:
+    name: 隐藏顶栏「户外」
+    description: 开启后移除首页顶栏「户外」频道
+    options:
+      - "true"
+      - "false"
+  tab_hide_muying:
+    name: 隐藏顶栏「母婴」
+    description: 开启后移除首页顶栏「母婴」频道
+    options:
+      - "true"
+      - "false"
+  tab_hide_qiche:
+    name: 隐藏顶栏「汽车」
+    description: 开启后移除首页顶栏「汽车」频道
+    options:
+      - "true"
+      - "false"
+  tab_hide_yuanchandi:
+    name: 隐藏顶栏「原产地」
+    description: 开启后移除首页顶栏「原产地」频道
+    options:
+      - "true"
+      - "false"
+  tab_hide_shepin:
+    name: 隐藏顶栏「奢品」
+    description: 开启后移除首页顶栏「奢品」频道
+    options:
+      - "true"
+      - "false"
+  tab_hide_chaowan:
+    name: 隐藏顶栏「潮玩」
+    description: 开启后移除首页顶栏「潮玩」频道
+    options:
+      - "true"
+      - "false"
+  mine_hide_coupon_card:
+    name: 我的淘宝隐藏「领券中心」
+    description: 开启后移除我的淘宝「领券中心」卡片，关闭即可恢复显示
+    options:
+      - "true"
+      - "false"
+
+rules:
+  # ===== 支付宝 / 蚂蚁直连放行：必须排在 ASN 规则之前，先命中先放行 =====
+  - domain_suffix:
+      match: alipay.com
+      policy: DIRECT
+  - domain_suffix:
+      match: alipayobjects.com
+      policy: DIRECT
+  - domain_suffix:
+      match: antgroup.com
+      policy: DIRECT
+  # ===== 阿里 ASN 私有长连接清理 =====
+  # 非标准 HTTPS 的 443（私有协议）直接杀掉，保留正常 HTTPS
+  - and:
+      match:
+        - asn:
+            match: "37963"
+        - dest_port:
+            match: "443"
+        - not:
+            match:
+              protocol:
+                match: https
+      policy: REJECT
+  # 阿里 ASN 的 UDP/443 全掐（等价于对该 ASN 禁 QUIC）
+  - and:
+      match:
+        - asn:
+            match: "37963"
+        - protocol:
+            match: udp
+        - dest_port:
+            match: "443"
+      policy: REJECT
+  # ===== 广告分发主机 =====
+  - domain:
+      match: amdc.m.taobao.com
+      policy: REJECT
+  - domain:
+      match: amdc.wapa.taobao.com
+      policy: REJECT
+  # ===== 网关主机：掐 QUIC 与非 HTTPS 的 443（强制走标准 HTTPS） =====
+  - and:
+      match:
+        - domain:
+            match: guide-acs.m.taobao.com
+        - protocol:
+            match: quic
+      policy: REJECT
+  - and:
+      match:
+        - domain:
+            match: guide-acs.m.taobao.com
+        - dest_port:
+            match: "443"
+        - not:
+            match:
+              protocol:
+                match: https
+      policy: REJECT
+  - and:
+      match:
+        - domain:
+            match: trade-acs.m.taobao.com
+        - protocol:
+            match: quic
+      policy: REJECT
+  - and:
+      match:
+        - domain:
+            match: trade-acs.m.taobao.com
+        - dest_port:
+            match: "443"
+        - not:
+            match:
+              protocol:
+                match: https
+      policy: REJECT
+  - and:
+      match:
+        - domain:
+            match: waimai-guide.ele.me
+        - protocol:
+            match: quic
+      policy: REJECT
+  - and:
+      match:
+        - domain:
+            match: waimai-guide.ele.me
+        - dest_port:
+            match: "443"
+        - not:
+            match:
+              protocol:
+                match: https
+      policy: REJECT
+  - and:
+      match:
+        - domain:
+            match: guide-acs.m.taobao.com.gds.alibabadns.com
+        - protocol:
+            match: quic
+      policy: REJECT
+  - and:
+      match:
+        - domain:
+            match: guide-acs.m.taobao.com.gds.alibabadns.com
+        - dest_port:
+            match: "443"
+        - not:
+            match:
+              protocol:
+                match: https
+      policy: REJECT
+  - and:
+      match:
+        - domain:
+            match: trade-acs.m.taobao.com.gds.alibabadns.com
+        - protocol:
+            match: quic
+      policy: REJECT
+  - and:
+      match:
+        - domain:
+            match: trade-acs.m.taobao.com.gds.alibabadns.com
+        - dest_port:
+            match: "443"
+        - not:
+            match:
+              protocol:
+                match: https
+      policy: REJECT
+  - and:
+      match:
+        - domain:
+            match: acs.m.taobao.com.gds.alibabadns.com
+        - protocol:
+            match: quic
+      policy: REJECT
+  - and:
+      match:
+        - domain:
+            match: acs.m.taobao.com.gds.alibabadns.com
+        - dest_port:
+            match: "443"
+        - not:
+            match:
+              protocol:
+                match: https
+      policy: REJECT
+  # ===== 必须放行的阿里网关与资源域 =====
+  - domain:
+      match: atoken.m.taobao.com
+      policy: DIRECT
+  - domain:
+      match: ossgw.alicdn.com
+      policy: DIRECT
+  - domain:
+      match: hudong.alicdn.com
+      policy: DIRECT
+  # ===== 广告联盟与埋点 =====
+  - domain_suffix:
+      match: tanx.com
+      policy: REJECT
+  - domain:
+      match: adashx.m.taobao.com
+      policy: REJECT
+  - domain:
+      match: h-adashx.ut.taobao.com
+      policy: REJECT
+  - domain:
+      match: adashbc.ut.taobao.com
+      policy: REJECT
+  - domain:
+      match: adashxgc.ut.taobao.com
+      policy: REJECT
+  - domain:
+      match: mtl.alibaba-inc.com
+      policy: REJECT
+
+url_rewrites:
+  # amdc 分发接口（含裸 IP 访问形态），直接 404
+  - match: '^https?:\/\/(?:amdc\.(?:m|wapa)\.taobao\.com|\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?)\/amdc\/mobileDispatch\?.*appkey=21380790'
+    location: http://reject/
+  # poplayer 弹窗模板配置
+  - match: '^https?:\/\/poplayer\.template\.alibaba\.com\/'
+    location: http://reject-dict/
+  # 开屏广告（wireless.home.splash.awesome.get）
+  - match: '^https?:\/\/(?:acs|guide-acs|trade-acs)\.m\.taobao\.com(?:\.[A-Za-z0-9.-]+)?\/gw\/mtop\.taobao\.wireless\.home\.splash\.awesome\.get\/'
+    location: http://reject-dict/
+  # 首页二楼配置（homepage.miniapp.secondfloor.getconfig）
+  - match: '^https?:\/\/(?:acs|guide-acs|trade-acs)\.m\.taobao\.com(?:\.[A-Za-z0-9.-]+)?\/gw\/mtop\.taobao\.homepage\.miniapp\.secondfloor\.getconfig\/'
+    location: http://reject-dict/
+  # 弹窗投放（auge.delivery.private.popup.control）
+  - match: '^https?:\/\/(?:acs|guide-acs|trade-acs)\.m\.taobao\.com(?:\.[A-Za-z0-9.-]+)?\/gw\/mtop\.taobao\.auge\.delivery\.private\.popup\.control\/'
+    location: http://reject-dict/
+  # 社交弹窗（social.pop.get）
+  - match: '^https?:\/\/(?:acs|guide-acs|trade-acs)\.m\.taobao\.com(?:\.[A-Za-z0-9.-]+)?\/gw\/mtop\.taobao\.social\.pop\.get\/'
+    location: http://reject-dict/
+  # 商详浮条（detail.assistant.float.get）
+  - match: '^https?:\/\/(?:acs|guide-acs|trade-acs)\.m\.taobao\.com(?:\.[A-Za-z0-9.-]+)?\/gw\/mtop\.taobao\.detail\.assistant\.float\.get\/'
+    location: http://reject-dict/
+  # 首页弹窗疲劳度（wireless.home.pop.fatigue.record）
+  - match: '^https?:\/\/(?:acs|guide-acs|trade-acs)\.m\.taobao\.com(?:\.[A-Za-z0-9.-]+)?\/gw\/mtop\.taobao\.wireless\.home\.pop\.fatigue\.record\/'
+    location: http://reject-dict/
+  # 菜鸟成长值引流（cainiao.pickup.xy.query.user.growth）
+  - match: '^https?:\/\/(?:acs|guide-acs|trade-acs)\.m\.taobao\.com(?:\.[A-Za-z0-9.-]+)?\/gw\/mtop\.cainiao\.pickup\.xy\.query\.user\.growth\/'
+    location: http://reject-dict/
+  # 菜鸟广告（cnmd.pickup.ads.show.queryadvertisement）
+  - match: '^https?:\/\/(?:acs|guide-acs|trade-acs)\.m\.taobao\.com(?:\.[A-Za-z0-9.-]+)?\/gw\/mtop\.cnmd\.pickup\.ads\.show\.queryadvertisement\/'
+    location: http://reject-dict/
+  # 菜鸟引流广告（cnmd.cnt.netflow.ads.show）
+  - match: '^https?:\/\/(?:acs|guide-acs|trade-acs)\.m\.taobao\.com(?:\.[A-Za-z0-9.-]+)?\/gw\/mtop\.cnmd\.cnt\.netflow\.ads\.show\/'
+    location: http://reject-dict/
+  # 菜鸟广告曝光（cnmd.pickup.ads.reply.replyexpose.batch）
+  - match: '^https?:\/\/(?:acs|guide-acs|trade-acs)\.m\.taobao\.com(?:\.[A-Za-z0-9.-]+)?\/gw\/mtop\.cnmd\.pickup\.ads\.reply\.replyexpose\.batch\/'
+    location: http://reject-dict/
+  # 菜鸟淘内曝光（cnt/cainiao.nbnetflow reply.taouser.expose.mreply）
+  - match: '^https?:\/\/(?:acs|guide-acs|trade-acs)\.m\.taobao\.com(?:\.[A-Za-z0-9.-]+)?\/gw\/mtop\.mtop\.(?:cnt|cainiao\.nbnetflow)\.reply\.taouser\.expose\.mreply\/'
+    location: http://reject-dict/
+  # 菜鸟驿站弹窗与身份码横幅（cainiao.pickup 各类弹窗/横幅）
+  - match: '^https?:\/\/(?:acs|guide-acs|trade-acs)\.m\.taobao\.com(?:\.[A-Za-z0-9.-]+)?\/gw\/mtop\.cainiao\.pickup\.(?:identity\.popup\.getnextpopupforidentitycode|popup\.getnextpickuppopup|xiaoyuan\.queryorderawardpopup|xy\.resource\.home\.footer)\/'
+    location: http://reject-dict/
+  # 菜鸟用户成长广告（com.cainiao.pickup.user.queryusergrowthadvertise）
+  - match: '^https?:\/\/(?:acs|guide-acs|trade-acs)\.m\.taobao\.com(?:\.[A-Za-z0-9.-]+)?\/gw\/mtop\.com\.cainiao\.pickup\.user\.queryusergrowthadvertise\/'
+    location: http://reject-dict/
+  # 闪购（饿了么）底部投放与浮条
+  - match: '^https?:\/\/waimai-guide\.ele\.me\/gw\/mtop\.alsc\.upp\.tbet\.(?:send|floatrodassetquery)/'
+    location: http://reject-dict/
+
+header_rewrites:
+  # ===== Accept-Encoding 压回 gzip =====
+  # 网关会让客户端上报 br/zstd 等压缩能力，脚本拿到的是压缩字节、无法解析；
+  # 强制声明只支持 gzip，服务端就会回 gzip，外壳才能正确解出 JSON。
+  - replace:
+      match: '^https?:\/\/(?:(?:guide-acs|trade-acs)\.m\.taobao\.com(?:\.[A-Za-z0-9.-]+)?|waimai-guide\.ele\.me)\/gw\/'
+      name: Accept-Encoding
+      value: gzip
+      type: request
+  # 删除 zstd 字典协商头：同上，都是让服务端换回 gzip
+  - delete:
+      match: '^https?:\/\/(?:(?:guide-acs|trade-acs)\.m\.taobao\.com(?:\.[A-Za-z0-9.-]+)?|waimai-guide\.ele\.me)\/gw\/'
+      name: available-dictionary
+      type: request
+  # 删除 zstd 字典协商头：同上，都是让服务端换回 gzip
+  - delete:
+      match: '^https?:\/\/(?:(?:guide-acs|trade-acs)\.m\.taobao\.com(?:\.[A-Za-z0-9.-]+)?|waimai-guide\.ele\.me)\/gw\/'
+      name: Available-Dictionary
+      type: request
+  # 删除 zstd 字典协商头：同上，都是让服务端换回 gzip
+  - delete:
+      match: '^https?:\/\/(?:(?:guide-acs|trade-acs)\.m\.taobao\.com(?:\.[A-Za-z0-9.-]+)?|waimai-guide\.ele\.me)\/gw\/'
+      name: sec-available-dictionary
+      type: request
+  # 删除 zstd 字典协商头：同上，都是让服务端换回 gzip
+  - delete:
+      match: '^https?:\/\/(?:(?:guide-acs|trade-acs)\.m\.taobao\.com(?:\.[A-Za-z0-9.-]+)?|waimai-guide\.ele\.me)\/gw\/'
+      name: Sec-Available-Dictionary
+      type: request
+  # 删除 zstd 字典协商头：同上，都是让服务端换回 gzip
+  - delete:
+      match: '^https?:\/\/(?:(?:guide-acs|trade-acs)\.m\.taobao\.com(?:\.[A-Za-z0-9.-]+)?|waimai-guide\.ele\.me)\/gw\/'
+      name: x-zstd
+      type: request
+  # 删除 zstd 字典协商头：同上，都是让服务端换回 gzip
+  - delete:
+      match: '^https?:\/\/(?:(?:guide-acs|trade-acs)\.m\.taobao\.com(?:\.[A-Za-z0-9.-]+)?|waimai-guide\.ele\.me)\/gw\/'
+      name: X-Zstd
+      type: request
+  # acs.m.taobao.com 的同一套处理（排除 taobao.idle.* 这些不该动的接口）
+  - replace:
+      match: '^https?:\/\/acs\.m\.taobao\.com(?:\.[A-Za-z0-9.-]+)?\/gw\/mtop\.(?:taobao\.(?!idle)|(?:tmall|alibaba|relationrecommend|trade|cainiao|cnmd|cnt|com\.cainiao|alsc|guge)\.)'
+      name: Accept-Encoding
+      value: gzip
+      type: request
+  - delete:
+      match: '^https?:\/\/acs\.m\.taobao\.com(?:\.[A-Za-z0-9.-]+)?\/gw\/mtop\.(?:taobao\.(?!idle)|(?:tmall|alibaba|relationrecommend|trade|cainiao|cnmd|cnt|com\.cainiao|alsc|guge)\.)'
+      name: available-dictionary
+      type: request
+  - delete:
+      match: '^https?:\/\/acs\.m\.taobao\.com(?:\.[A-Za-z0-9.-]+)?\/gw\/mtop\.(?:taobao\.(?!idle)|(?:tmall|alibaba|relationrecommend|trade|cainiao|cnmd|cnt|com\.cainiao|alsc|guge)\.)'
+      name: Available-Dictionary
+      type: request
+  - delete:
+      match: '^https?:\/\/acs\.m\.taobao\.com(?:\.[A-Za-z0-9.-]+)?\/gw\/mtop\.(?:taobao\.(?!idle)|(?:tmall|alibaba|relationrecommend|trade|cainiao|cnmd|cnt|com\.cainiao|alsc|guge)\.)'
+      name: sec-available-dictionary
+      type: request
+  - delete:
+      match: '^https?:\/\/acs\.m\.taobao\.com(?:\.[A-Za-z0-9.-]+)?\/gw\/mtop\.(?:taobao\.(?!idle)|(?:tmall|alibaba|relationrecommend|trade|cainiao|cnmd|cnt|com\.cainiao|alsc|guge)\.)'
+      name: Sec-Available-Dictionary
+      type: request
+  - delete:
+      match: '^https?:\/\/acs\.m\.taobao\.com(?:\.[A-Za-z0-9.-]+)?\/gw\/mtop\.(?:taobao\.(?!idle)|(?:tmall|alibaba|relationrecommend|trade|cainiao|cnmd|cnt|com\.cainiao|alsc|guge)\.)'
+      name: x-zstd
+      type: request
+  - delete:
+      match: '^https?:\/\/acs\.m\.taobao\.com(?:\.[A-Za-z0-9.-]+)?\/gw\/mtop\.(?:taobao\.(?!idle)|(?:tmall|alibaba|relationrecommend|trade|cainiao|cnmd|cnt|com\.cainiao|alsc|guge)\.)'
+      name: X-Zstd
+      type: request
+
+scriptings:
+  # 外壳说明：脚本内嵌原 js，把 ctx 翻译成 $request/$response/$done/$argument，
+  # 原逻辑逐字节未改；env 里的 19 个开关会作为 $argument 传入（脚本同时支持对象/数组/字符串三种形态）。
+  - http_request:
+      name: 淘宝非首页推荐流 0ms 拦截
+      match: '^https?:\/\/(?:acs|guide-acs|trade-acs)\.m\.taobao\.com(?:\.[A-Za-z0-9.-]+)?\/gw\/mtop\.relationrecommend\.newfacerecommend\.recommend\/'
+      script_url: https://raw.githubusercontent.com/littker/egern-modules/main/taobao/scripts/taobao-main.js
+      body_required: true
+      timeout: 5
+  - http_response:
+      name: 淘宝首页精简
+      match: '^https?:\/\/(?:acs|guide-acs|trade-acs)\.m\.taobao\.com(?:\.[A-Za-z0-9.-]+)?\/gw\/mtop\.(?:taobao\.wireless\.home\.(?:newface\.(?:awesome|stream)\.(?:get|newget)|awesome\.(?:get|recommend|homepage\.recommend|update)|refresh)|relationrecommend\.newfacerecommend\.recommend)\/'
+      script_url: https://raw.githubusercontent.com/littker/egern-modules/main/taobao/scripts/taobao-main.js
+      body_required: true
+      timeout: 30
+      env:
+        hide_home_icon_bar: "true"
+        tab_hide_shangou: "true"
+        tab_hide_guobu: "true"
+        tab_hide_double12: "true"
+        tab_hide_fliggy: "true"
+        tab_hide_chuanda: "true"
+        tab_hide_jujia: "true"
+        tab_hide_meishi: "true"
+        tab_hide_shuma: "true"
+        tab_hide_xinpin: "true"
+        tab_hide_yundong: "true"
+        tab_hide_meizhuang: "true"
+        tab_hide_huwai: "true"
+        tab_hide_muying: "true"
+        tab_hide_qiche: "true"
+        tab_hide_yuanchandi: "true"
+        tab_hide_shepin: "true"
+        tab_hide_chaowan: "true"
+        mine_hide_coupon_card: "true"
+  - http_response:
+      name: 我的淘宝精简
+      match: '^https?:\/\/(?:acs|guide-acs|trade-acs)\.m\.taobao\.com(?:\.[A-Za-z0-9.-]+)?\/gw\/mtop\.taobao\.(?:reborn\.mclaren(?:\.(?:async|stream|pageback\.stream))?|mclaren\.menue\.(?:get|general\.view)|volvo\.mytaobao)\/'
+      script_url: https://raw.githubusercontent.com/littker/egern-modules/main/taobao/scripts/taobao-main.js
+      body_required: true
+      timeout: 10
+      env:
+        hide_home_icon_bar: "true"
+        tab_hide_shangou: "true"
+        tab_hide_guobu: "true"
+        tab_hide_double12: "true"
+        tab_hide_fliggy: "true"
+        tab_hide_chuanda: "true"
+        tab_hide_jujia: "true"
+        tab_hide_meishi: "true"
+        tab_hide_shuma: "true"
+        tab_hide_xinpin: "true"
+        tab_hide_yundong: "true"
+        tab_hide_meizhuang: "true"
+        tab_hide_huwai: "true"
+        tab_hide_muying: "true"
+        tab_hide_qiche: "true"
+        tab_hide_yuanchandi: "true"
+        tab_hide_shepin: "true"
+        tab_hide_chaowan: "true"
+        mine_hide_coupon_card: "true"
+  - http_response:
+      name: 淘宝搜索与购物车精简
+      match: '^https?:\/\/(?:acs|guide-acs|trade-acs)\.m\.taobao\.com(?:\.[A-Za-z0-9.-]+)?\/gw\/mtop\.(?:trade\.(?:query|update)\.bag|relationrecommend\.wirelessrecommend\.recommend\/(?:1|2)\.0|taobao\.detail\.data\.get|taobao\.newbuy\.data\.(?:adjust|build)|trade\.order\.build|taobao\.bentley\.plugin\.account\.batch|taobao\.wireless\.amp\.imba\.sync\.rebase|taobao\.alimp\.bentley\.msg\.deliver|taobao\.shot\.resources\.load)\/'
+      script_url: https://raw.githubusercontent.com/littker/egern-modules/main/taobao/scripts/taobao-main.js
+      body_required: true
+      timeout: 15
+      env:
+        hide_home_icon_bar: "true"
+        tab_hide_shangou: "true"
+        tab_hide_guobu: "true"
+        tab_hide_double12: "true"
+        tab_hide_fliggy: "true"
+        tab_hide_chuanda: "true"
+        tab_hide_jujia: "true"
+        tab_hide_meishi: "true"
+        tab_hide_shuma: "true"
+        tab_hide_xinpin: "true"
+        tab_hide_yundong: "true"
+        tab_hide_meizhuang: "true"
+        tab_hide_huwai: "true"
+        tab_hide_muying: "true"
+        tab_hide_qiche: "true"
+        tab_hide_yuanchandi: "true"
+        tab_hide_shepin: "true"
+        tab_hide_chaowan: "true"
+        mine_hide_coupon_card: "true"
+  - http_response:
+      name: 淘宝闪购精简
+      match: '^https?:\/\/waimai-guide\.ele\.me\/gw\/mtop\.alsc\.(?:eleme\.miniapp\.(?:collection\.)?homepagev1(?:\.meishi)?|channel\.eat\.homepagev1|card\.carddatarecallfacade|newretail\.drug\.channelv1(?:\.collection)?)\/'
+      script_url: https://raw.githubusercontent.com/littker/egern-modules/main/taobao/scripts/taobao-main.js
+      body_required: true
+      timeout: 15
+      env:
+        hide_home_icon_bar: "true"
+        tab_hide_shangou: "true"
+        tab_hide_guobu: "true"
+        tab_hide_double12: "true"
+        tab_hide_fliggy: "true"
+        tab_hide_chuanda: "true"
+        tab_hide_jujia: "true"
+        tab_hide_meishi: "true"
+        tab_hide_shuma: "true"
+        tab_hide_xinpin: "true"
+        tab_hide_yundong: "true"
+        tab_hide_meizhuang: "true"
+        tab_hide_huwai: "true"
+        tab_hide_muying: "true"
+        tab_hide_qiche: "true"
+        tab_hide_yuanchandi: "true"
+        tab_hide_shepin: "true"
+        tab_hide_chaowan: "true"
+        mine_hide_coupon_card: "true"
+  - http_response:
+      name: 淘宝视频角标
+      match: '^https?:\/\/(?:acs|guide-acs|trade-acs)\.m\.taobao\.com(?:\.[A-Za-z0-9.-]+)?\/gw\/mtop\.guge\.guangguang\.redpoint\/'
+      script_url: https://raw.githubusercontent.com/littker/egern-modules/main/taobao/scripts/taobao-badge.js
+      timeout: 10
+  - http_response:
+      name: 全球首页修剪
+      match: '^https?:\/\/(?:acs|guide-acs|trade-acs)\.m\.taobao\.com(?:\.[A-Za-z0-9.-]+)?\/gw\/mtop\.taobao\.wireless\.home\.(?:newface\.(?:awesome|stream)\.(?:get|newget)|awesome\.(?:get|recommend|homepage\.recommend|update)|refresh)\/'
+      script_url: https://raw.githubusercontent.com/littker/egern-modules/main/taobao/scripts/taobao-global.js
+      timeout: 10
+  - http_response:
+      name: 全球我的淘宝修剪
+      match: '^https?:\/\/(?:acs|guide-acs|trade-acs)\.m\.taobao\.com(?:\.[A-Za-z0-9.-]+)?\/gw\/mtop\.taobao\.(?:reborn\.mclaren(?:\.(?:async|stream|pageback\.stream))?|mclaren\.menue\.(?:get|general\.view)|volvo\.mytaobao)\/'
+      script_url: https://raw.githubusercontent.com/littker/egern-modules/main/taobao/scripts/taobao-global.js
+      timeout: 10
+
+mitm:
+  # 只有 url_rewrites / header_rewrites / scriptings 会命中的域才需要解密
+  hostnames:
+    - '*.gds.alibabadns.com'
+    - 'acs.m.taobao.com'
+    - 'guide-acs.m.taobao.com'
+    - 'trade-acs.m.taobao.com'
+    - 'waimai-guide.ele.me'
+    - 'poplayer.template.alibaba.com'
