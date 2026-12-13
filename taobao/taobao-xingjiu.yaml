@@ -335,9 +335,12 @@ rules:
       policy: REJECT
 
 url_rewrites:
-  # amdc 分发接口（含裸 IP 访问形态），直接 404
-  - match: '^https?:\/\/(?:amdc\.(?:m|wapa)\.taobao\.com|\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?)\/amdc\/mobileDispatch\?.*appkey=21380790'
-    location: http://reject/
+  # amdc 分发接口（含裸 IP 访问形态）——按需关闭
+  # ⚠️ 已注释：这条会掐掉 amdc 的 mobileDispatch 分发接口，可能影响 App 正常路由/灰度下发。
+  #    注意下面的 rules 里还有 amdc.m / amdc.wapa 两条域名级 REJECT，域级拦截在 TLS 前生效、
+  #    优先级更高——只注释这一条是没用的，要放开 amdc 必须连那两条一起注释。
+  # - match: '^https?:\/\/(?:amdc\.(?:m|wapa)\.taobao\.com|\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?)\/amdc\/mobileDispatch\?.*appkey=21380790'
+  #   location: http://reject/
   # poplayer 弹窗模板配置
   - match: '^https?:\/\/poplayer\.template\.alibaba\.com\/'
     location: http://reject-dict/
