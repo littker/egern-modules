@@ -155,29 +155,39 @@ rules:
   - domain_suffix:
       match: antgroup.com
       policy: DIRECT
-  # ===== 阿里 ASN 私有长连接清理 =====
+  # ===== 阿里 ASN 私有长连接清理（默认关闭，见下）=====
+  # ⚠️ 这两条是全模块唯一会「按 IP 段」杀流量的规则，与去广告无关，且实测会打穿支付宝。
+  #    原 Loon 插件靠「alipay.com / antgroup.com 先 DIRECT 放行」来兜底，但那只对带域名的
+  #    连接有效；支付宝大量连接是裸 IP 直连、没有域名，domain_suffix 放行拦不住，
+  #    于是掉进 ASN 规则被 REJECT，表现为支付宝「亲，访问被拒绝」（风控页）。
+  #
+  #    默认注释掉。真要启用（目的是掐掉阿里私有长连接、逼客户端走标准 HTTPS），
+  #    请把下面 22 行前的 # 去掉，并先把 3 条 alipay/antgroup DIRECT 规则
+  #    **直接写进主配置 rules 的最顶部**（Egern 模块内规则的合并位置官方未文档化，
+  #    不能保证它们排在主配置规则之前）。
+  #
   # 非标准 HTTPS 的 443（私有协议）直接杀掉，保留正常 HTTPS
-  - and:
-      match:
-        - asn:
-            match: "37963"
-        - dest_port:
-            match: "443"
-        - not:
-            match:
-              protocol:
-                match: https
-      policy: REJECT
+  # - and:
+  #     match:
+  #       - asn:
+  #           match: "37963"
+  #       - dest_port:
+  #           match: "443"
+  #       - not:
+  #           match:
+  #             protocol:
+  #               match: https
+  #     policy: REJECT
   # 阿里 ASN 的 UDP/443 全掐（等价于对该 ASN 禁 QUIC）
-  - and:
-      match:
-        - asn:
-            match: "37963"
-        - protocol:
-            match: udp
-        - dest_port:
-            match: "443"
-      policy: REJECT
+  # - and:
+  #     match:
+  #       - asn:
+  #           match: "37963"
+  #       - protocol:
+  #           match: udp
+  #       - dest_port:
+  #           match: "443"
+  #     policy: REJECT
   # ===== 广告分发主机 =====
   - domain:
       match: amdc.m.taobao.com

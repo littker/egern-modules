@@ -1,0 +1,23 @@
+# 支付宝 / 蚂蚁 直连放行 —— 必须写进主配置 rules: 的最顶部
+# 原因：Egern 模块内规则的合并位置官方未文档化，不能保证排在你自己规则之前；
+# 而支付宝一旦被代理（出口 IP 变机房 IP）就会触发「亲，访问被拒绝」的风控页。
+# 这 3 条放最前面，任何 ASN / GEOIP / IP 段规则都盖不过它们。
+
+rules:
+  - domain_suffix:
+      match: alipay.com
+      policy: DIRECT
+  - domain_suffix:
+      match: alipayobjects.com
+      policy: DIRECT
+  - domain_suffix:
+      match: antgroup.com
+      policy: DIRECT
+  # 支付宝有大量裸 IP 连接（不带域名），domain_suffix 拦不住，补 IP 段直连：
+  # 27.0.0.0/8 是阿里/蚂蚁自有段，如果直连不通再删掉这两条
+  - ip_cidr:
+      match: 27.0.0.0/8
+      policy: DIRECT
+      no_resolve: true
+  # 你的其它规则（原有内容保持不变，接在这后面）
+
