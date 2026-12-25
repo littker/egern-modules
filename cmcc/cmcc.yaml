@@ -1,0 +1,86 @@
+name: 中国移动签到
+description: 版本 2026-12-23.r15。先划掉后台的中国移动 APP 再重新打开，收到「✅ 中国移动 Cookie 获取成功」即完成；cron 每天 08:20 自动续登签到、领累计奖励、查积分；另提供小组件可手动触发。凭证长期有效免短信。
+author: MaYIHEI
+homepage: https://github.com/MaYIHEI/paperclip/tree/main/app/cmcc
+icon: https://raw.githubusercontent.com/MaYIHEI/pin/refs/heads/main/app/cmcc.png
+# 由 Loon 插件移植：
+#   https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/main/loon/cmcc/cmcc.lpx
+#   脚本：https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/main/app/cmcc/cmcc.js
+#
+# 转换对照：
+#   [Argument] debug = switch,false  → env_schema.debug（options true/false，自动生成开关）
+#   [Script] request ×3              → scriptings.http_request ×3（第 1、2 条 body_required true，与 Loon requires_body 一致）
+#   [Script] cron "20 8 * * *"       → scriptings.schedule（cron 相同，timeout 300）
+#   [Script] http://1.1.1.1/checkin/cmcc（Loon 小组件触发）→ generic 脚本 + widgets（Egern 的小组件机制）
+#   [MITM] 3 个 hostname             → mitm.hostnames
+#
+# 脚本处理：原 cmcc.js 574KB、混淆过（obfuscator 风格），不逐行重写。
+#   外壳 cmcc.js：把 ctx 翻译成 Loon 的 $request / $done / $httpClient / $persistentStore /
+#   $notification / $notify / $argument / $environment，环境探测钉在 Loon 分支；
+#   原始代码用 new Function 作为函数体执行（一个字节不改，不读写 globalThis）。
+#   实测（Node mock ctx）：cron 模式→通知「缺少登录凭证」并写 storage；
+#                          login 请求→通知「Cookie 抓取失败」并按 $done 原样放行；
+#                          widget generic→返回 Widget DSL。
+#
+# 使用：
+#   1) 先确认 MITM 证书已安装并信任（3 个域已写进 mitm.hostnames）
+#   2) 划掉后台「中国移动」APP 重新打开，看到「✅ 中国移动 Cookie 获取成功」即抓取完成
+#   3) 之后每天 08:20 自动签到（也可解锁屏幕组件手动触发）
+#   4) 北京用户想同时签「签到赢好礼」，进该活动页点一次签到
+
+env_schema:
+  debug:
+    name: 调试模式
+    description: 打印服务器返回（排查用）
+    options:
+      - "true"
+      - "false"
+
+scriptings:
+  - http_request:
+      name: 中国移动 Cookie
+      match: '^https://client\.app\.coc\.10086\.cn/biz-orange/[LD]N/uam(onekey|randcode)login/autoLogin'
+      script_url: https://raw.githubusercontent.com/littker/egern-modules/main/cmcc/cmcc.js
+      body_required: true
+      timeout: 30
+      env:
+        debug: "false"
+  - http_request:
+      name: 中国移动 Cookie · 积分
+      match: '^https://clientaccess\.10086\.cn/biz-orange/BN/scoreQueryService/getScoreQuery'
+      script_url: https://raw.githubusercontent.com/littker/egern-modules/main/cmcc/cmcc.js
+      body_required: true
+      timeout: 30
+      env:
+        debug: "false"
+  - http_request:
+      name: 中国移动 Cookie · 北京活动
+      match: '^https://h5\.bj\.10086\.cn/ActSignIn2023/doPrize'
+      script_url: https://raw.githubusercontent.com/littker/egern-modules/main/cmcc/cmcc.js
+      timeout: 30
+      env:
+        debug: "false"
+  - schedule:
+      name: 中国移动签到
+      cron: "20 8 * * *"
+      script_url: https://raw.githubusercontent.com/littker/egern-modules/main/cmcc/cmcc.js
+      timeout: 300
+      env:
+        debug: "false"
+  # Loon 用「请求 http://1.1.1.1/checkin/cmcc」当小组件触发器；Egern 用小组合件机制（generic）
+  - generic:
+      name: 中国移动签到（小组件）
+      script_url: https://raw.githubusercontent.com/littker/egern-modules/main/cmcc/cmcc.js
+      timeout: 300
+      env:
+        debug: "false"
+
+widgets:
+  - name: 中国移动签到
+    script_name: 中国移动签到（小组件）
+
+mitm:
+  hostnames:
+    - client.app.coc.10086.cn
+    - clientaccess.10086.cn
+    - h5.bj.10086.cn

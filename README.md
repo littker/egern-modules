@@ -9,6 +9,7 @@
 | [淘宝去广告（杏九版）](taobao/taobao-xingjiu.yaml) | `taobao/` | 开屏/弹窗/金刚区/信息流/角标/购物车瀑布流/搜索热词/商详浮条/菜鸟引流，19 个开关 |
 | [淘宝自制净化](taobao/taobao-clean.yaml) | `taobao/` | 阿里妈妈广告、PopLayer 弹窗、直播流/弹幕、埋点 |
 | [财新文章解锁](caixin/caixin-unlock.yaml) | `caixin/` | 文章正文、收听、deepview 付费墙、首页广告位 |
+| [中国移动签到](cmcc/cmcc.yaml) | `cmcc/` | 抓 Cookie、每日 08:20 自动签到；小组件手动触发 |
 | [节点筛选](filters/node-filters.yaml) | `filters/` | 21 国 × 6 档倍率的 `filter` 正则 |
 
 ## GLaDOS 签到
