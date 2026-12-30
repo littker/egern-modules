@@ -16,6 +16,12 @@
 # bai1zi/shadowrocket-surge-loon-qx  ADs.sgmodule
 #   · ^https?:\/\/emdcadvertise\.eastmoney\.com\/infoService\/v2 → reject-dict(JSON)
 #     同样命中 infoService，合并为域级
+# zirawell/R-Store 东方财富模块（Surge/QuanX/Loon 三格式一致，2026-05-09）+ Thelongdarkorg/loon-plugins 东财插件
+#   · DOMAIN, emdcadvertise.eastmoney.com, REJECT
+#   · DOMAIN, emdcadvertisepj.eastmoney.com, REJECT   ← 本文件此前漏了这一条
+#   · ^https?://swdlcdn.eastmoney.com/app/adimg/ → reject-dict / Map Local {}（需 MITM，规则集做不到，见 modules/eastmoney-ads.yaml）
+#   2026-12-30 首页横幅（两融 9888 权益礼包）复现，判断为广告下发切到 emdcadvertisepj 端点、素材图走 swdlcdn/app/adimg/，
+#   旧规则只拦不带 pj 的域所以漏过。补 pj 域后规则集仍无需 MITM；素材图路径级拦截在完整模块里。
 # 你自己的抓包（本文件的核心增量）
 #   · pointcpf.eastmoney.com
 #   · empointcpf.eastmoney.com
@@ -36,6 +42,7 @@
 # 精确匹配：广告下发端点
 domain_set:
   - emdcadvertise.eastmoney.com
+  - emdcadvertisepj.eastmoney.com   # 2026-12-30 补：首页横幅复现的漏网端点，多源一致
   - empointcpf.eastmoney.com   # 你的抓包，公开源无
   - pointcpf.eastmoney.com     # 你的抓包，公开源无
 
